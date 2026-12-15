@@ -1,282 +1,148 @@
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Header from '../components/Header';
 import BottomNav from '../components/BottomNav';
-import InlineAddRow from '../components/InlineAddRow';
 import EditableShoppingRow from '../components/EditableShoppingRow';
 import SearchField from '../components/SearchField';
-import useSalads from '../hooks/useSalads';
-import { 
-  subscribeToShoppingList, 
-  addShoppingItem,
-  updateShoppingItem,
-  toggleShoppingItem,
-  deleteShoppingItem 
+import StyledSelect from '../components/StyledSelect';
+import {
+  subscribeToShoppingList, subscribeToMenu, addShoppingItem,
+  updateShoppingItem, toggleShoppingItem, deleteShoppingItem
 } from '../firebase/db';
-import { STORES, getStoreColor } from '../utils/constants';
-import { triggerStoreConfetti, triggerCompleteConfetti } from '../utils/confetti';
+import { STORES } from '../utils/constants';
 import './ShoppingList.css';
 
+const isDrink = item => item.shoppingCategory === 'drink' ||
+  (!item.shoppingCategory && /^(drinks?|alcohol drink|non alcoholic drink)$/i.test(item.salad || ''));
+
 const ShoppingList = () => {
-  const salads = useSalads();
+  const [params, setParams] = useSearchParams();
   const [items, setItems] = useState([]);
-  const [selectedStore, setSelectedStore] = useState('All');
-  const [selectedSalad, setSelectedSalad] = useState('All');
-  const [searchQuery, setSearchQuery] = useState('');
-  const previousCompletedStoresRef = useRef(new Set());
-  const wasFullyCompleteRef = useRef(false);
-  const isInitialLoadRef = useRef(true);
-  const confettiCleanupRef = useRef(null);
-
-  // Helper function to calculate store completion status
-  const calculateStoreCompletion = (itemsList) => {
-    const storeItems = {};
-    const completedStores = new Set();
-
-    // Group items by store
-    itemsList.forEach(item => {
-      const store = item.store || 'Other';
-      if (!storeItems[store]) {
-        storeItems[store] = { total: 0, checked: 0 };
-      }
-      storeItems[store].total++;
-      if (item.checked) {
-        storeItems[store].checked++;
-      }
-    });
-
-    // Find stores that are 100% complete (have items and all are checked)
-    Object.keys(storeItems).forEach(store => {
-      const storeData = storeItems[store];
-      if (storeData.total > 0 && storeData.checked === storeData.total) {
-        completedStores.add(store);
-      }
-    });
-
-    // Check if entire list is complete
-    const totalItems = itemsList.length;
-    const checkedItems = itemsList.filter(item => item.checked).length;
-    const isFullyComplete = totalItems > 0 && checkedItems === totalItems;
-
-    return { completedStores, isFullyComplete };
-  };
+  const [menu, setMenu] = useState([]);
+  const [store, setStore] = useState('All');
+  const [group, setGroup] = useState(params.get('group') || 'All');
+  const [search, setSearch] = useState('');
+  const [form, setForm] = useState({ name: params.get('name') || '', quantity: '', store: 'Fresh Farm', group: params.get('group') || 'General' });
+  const [menuId, setMenuId] = useState(params.get('menuId'));
+  const [notice, setNotice] = useState('');
+  const [groupByMeal, setGroupByMeal] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    const unsubscribe = subscribeToShoppingList((items) => {
-      setItems(items);
-    });
-
-    return () => unsubscribe();
+    const stopItems = subscribeToShoppingList(setItems, () => setError('Unable to load shopping items.'));
+    const stopMenu = subscribeToMenu(setMenu);
+    return () => { stopItems(); stopMenu(); };
   }, []);
 
-  // Track store completion and trigger confetti
   useEffect(() => {
-    // Skip confetti on initial load
-    if (isInitialLoadRef.current) {
-      isInitialLoadRef.current = false;
-      // Set initial state without triggering confetti
-      const storeCompletion = calculateStoreCompletion(items);
-      previousCompletedStoresRef.current = new Set(storeCompletion.completedStores);
-      wasFullyCompleteRef.current = storeCompletion.isFullyComplete;
-      return;
-    }
+    if (!params.size) return;
+    const selected = params.get('group') || 'General';
+    setGroup(selected);
+    setStore('All');
+    setSearch('');
+    setForm({ name: params.get('name') || '', quantity: '', store: 'Fresh Farm', group: selected });
+    setMenuId(params.get('menuId'));
+    setParams({}, { replace: true });
+  }, [params, setParams]);
 
-    // Cleanup any pending confetti animations before triggering new ones
-    if (confettiCleanupRef.current) {
-      confettiCleanupRef.current();
-      confettiCleanupRef.current = null;
-    }
-
-    const storeCompletion = calculateStoreCompletion(items);
-    const currentCompletedStores = new Set(storeCompletion.completedStores);
-    const previousCompletedStores = previousCompletedStoresRef.current;
-
-    // Check for newly completed stores
-    currentCompletedStores.forEach(store => {
-      if (!previousCompletedStores.has(store)) {
-        // Store just became complete - trigger confetti!
-        const storeColor = getStoreColor(store);
-        triggerStoreConfetti(store, storeColor);
-      }
-    });
-
-    // Check if entire list just became 100% complete
-    if (storeCompletion.isFullyComplete && !wasFullyCompleteRef.current) {
-      // Entire list just became complete - big celebration!
-      const cleanup = triggerCompleteConfetti();
-      confettiCleanupRef.current = cleanup;
-    }
-
-    // Update refs for next comparison
-    previousCompletedStoresRef.current = currentCompletedStores;
-    wasFullyCompleteRef.current = storeCompletion.isFullyComplete;
-
-    // Cleanup function to cancel pending animations when effect re-runs or component unmounts
-    return () => {
-      if (confettiCleanupRef.current) {
-        confettiCleanupRef.current();
-        confettiCleanupRef.current = null;
-      }
-    };
-  }, [items]);
-
-  const handleAddItem = async (itemData) => {
+  const stores = [...new Set([...STORES, ...items.map(item => item.store || 'Other')])];
+  const groups = [...new Set(['General', ...menu.filter(item => item.type === 'salad' && item.name).map(item => item.name), ...items.map(item => item.salad || 'General').filter(name => !/^(drinks?|alcohol drink|non alcoholic drink)$/i.test(name))])];
+  const mealFilters = [...new Set(['All', 'General', 'Drinks', ...groups,
+    ...items.map(item => item.salad).filter(Boolean)])];
+  const visible = items.filter(item =>
+    (store === 'All' || (item.store || 'Other') === store) &&
+    (group === 'All' || (group === 'Drinks' ? isDrink(item) : (item.salad || 'General') === group)) &&
+    String(item.name || '').toLowerCase().includes(search.trim().toLowerCase())
+  );
+  const change = (field, value) => setForm(previous => ({ ...previous, [field]: value }));
+  const add = async event => {
+    event.preventDefault();
+    if (!form.name.trim() || saving) return;
+    setSaving(true);
+    setError('');
     try {
-      await addShoppingItem(itemData);
-      // Add row stays visible for continuous adding
-    } catch (error) {
-      console.error('Error adding item:', error);
-      alert('Failed to add item. Please try again.');
+      await addShoppingItem({
+        name: form.name.trim(), quantity: form.quantity, store: form.store,
+        salad: form.group,
+        ...(form.group === 'Drinks' ? { shoppingCategory: 'drink', ...(menuId ? { menuItemId: menuId } : {}) } : {})
+      });
+      setForm(previous => ({ ...previous, name: '', quantity: '' }));
+      setMenuId(null);
+      setNotice('Item added to shopping list.');
+    } catch {
+      setError('Could not save the item. Your entry is available to retry.');
+    } finally {
+      setSaving(false);
     }
   };
-
-  const handleUpdateItem = async (itemId, itemData) => {
+  const update = async (id, values) => {
     try {
-      await updateShoppingItem(itemId, itemData);
-    } catch (error) {
-      console.error('Error updating item:', error);
-      alert('Failed to update item. Please try again.');
-    }
+      const existing = items.find(item => item.id === id);
+      await updateShoppingItem(id, {
+        ...values,
+        ...(values.salad !== existing?.salad ? { shoppingCategory: values.salad === 'Drinks' ? 'drink' : 'general' } : {})
+      });
+    } catch { setError('Could not update the item.'); }
   };
-
-  const handleToggleItem = async (id, checked) => {
-    try {
-      await toggleShoppingItem(id, checked);
-    } catch (error) {
-      console.error('Error toggling item:', error);
-    }
+  const remove = async id => {
+    try { await deleteShoppingItem(id); } catch { setError('Could not delete the item.'); }
   };
-
-  const handleDeleteItem = async (id) => {
-    if (window.confirm('Are you sure you want to delete this item?')) {
-      try {
-        await deleteShoppingItem(id);
-      } catch (error) {
-        console.error('Error deleting item:', error);
-        alert('Failed to delete item. Please try again.');
-      }
-    }
+  const toggle = async (id, checked) => {
+    try { await toggleShoppingItem(id, checked); } catch { setError('Could not update the item.'); }
   };
-
-  // Filter items based on selected store, salad, and search query
-  const filteredItems = items.filter(item => {
-    // Store filter
-    const matchesStore = selectedStore === 'All' || item.store === selectedStore;
-    
-    // Salad filter
-    const matchesSalad = selectedSalad === 'All' || (item.salad || 'General') === selectedSalad;
-    
-    // Search filter - defensively handle missing or undefined names
-    const matchesSearch = searchQuery.trim() === '' || 
-      (item.name && typeof item.name === 'string' && 
-       item.name.toLowerCase().includes(searchQuery.toLowerCase().trim()));
-    
-    return matchesStore && matchesSalad && matchesSearch;
-  });
+  const checked = items.filter(item => item.checked).length;
 
   return (
     <div className="shopping-list-page">
       <Header />
       <main className="main-content">
         <div className="shopping-list-container">
-          {/* Store filter */}
-          <div className="store-filter">
-            <button
-              className={`filter-button ${selectedStore === 'All' ? 'active' : ''}`}
-              onClick={() => setSelectedStore('All')}
-            >
-              All
-            </button>
-            {STORES.map(store => (
-              <button
-                key={store}
-                className={`filter-button ${selectedStore === store ? 'active' : ''}`}
-                onClick={() => setSelectedStore(store)}
-                style={{
-                  backgroundColor: selectedStore === store ? getStoreColor(store) : 'white',
-                  color: selectedStore === store ? 'white' : '#333',
-                  borderColor: getStoreColor(store)
-                }}
-              >
-                {store}
-              </button>
-            ))}
+          <div className="page-intro shopping-intro">
+            <div><p className="shopping-eyebrow">PLAN TOGETHER</p><h1>Shopping list</h1><p className="shopping-subtitle">A shared list for everything you need.</p></div>
+            <div className="shopping-summary"><strong>{items.length - checked}</strong><span>left to get</span></div>
           </div>
-
-          {/* Salad filter */}
-          {salads.length > 0 && (
-            <div className="salad-filter">
-              <button
-                className={`filter-button filter-button-salad ${selectedSalad === 'All' ? 'active' : ''}`}
-                onClick={() => setSelectedSalad('All')}
-              >
-                All Salads
-              </button>
-              <button
-                className={`filter-button filter-button-salad ${selectedSalad === 'General' ? 'active' : ''}`}
-                onClick={() => setSelectedSalad('General')}
-                style={{
-                  backgroundColor: selectedSalad === 'General' ? '#81c784' : 'white',
-                  color: selectedSalad === 'General' ? 'white' : '#333',
-                  borderColor: '#81c784'
-                }}
-              >
-                General
-              </button>
-              {salads.map(salad => (
-                <button
-                  key={salad}
-                  className={`filter-button filter-button-salad ${selectedSalad === salad ? 'active' : ''}`}
-                  onClick={() => setSelectedSalad(salad)}
-                  style={{
-                    backgroundColor: selectedSalad === salad ? '#81c784' : 'white',
-                    color: selectedSalad === salad ? 'white' : '#333',
-                    borderColor: '#81c784'
-                  }}
-                >
-                  {salad}
-                </button>
-              ))}
+          <div className="shopping-progress">
+            <p>{checked} of {items.length} checked</p>
+            <div className="progress-track" role="progressbar" aria-label="Items checked" aria-valuenow={checked} aria-valuemin={0} aria-valuemax={items.length || 1}>
+              <span style={{ width: `${items.length ? checked / items.length * 100 : 0}%` }} />
             </div>
-          )}
-          
-          {/* Search field */}
-          <SearchField
-            value={searchQuery}
-            onChange={setSearchQuery}
-            placeholder="Search items..."
-          />
-          
-          {/* Add form at the top */}
-          <InlineAddRow
-            onSave={handleAddItem}
-          />
-          <div className="shopping-list-table">
-            <div className="table-body">
-              {filteredItems.length === 0 ? (
-                <div className="empty-message">
-                  {searchQuery.trim() 
-                    ? `No items found matching "${searchQuery}"`
-                    : selectedStore === 'All' && selectedSalad === 'All'
-                      ? 'No items in your shopping list yet' 
-                      : selectedStore !== 'All' && selectedSalad === 'All'
-                        ? `No items for ${selectedStore} yet`
-                        : selectedStore === 'All' && selectedSalad !== 'All'
-                          ? `No items for ${selectedSalad} yet`
-                          : `No items for ${selectedStore} - ${selectedSalad} yet`}
+          </div>
+          <form className="shopping-add-card" onSubmit={add}>
+            <h2>Add to shopping list</h2>
+            <label>Item<input required value={form.name} onChange={event => change('name', event.target.value)} placeholder="Item name" /></label>
+            <div className="shopping-form-pair">
+              <label>Quantity<input value={form.quantity} onChange={event => change('quantity', event.target.value)} placeholder="e.g. 2 bottles" /></label>
+              <div className="select-field"><span>Store</span><StyledSelect isStore label="Store for new item" value={form.store} options={stores} onChange={value => change('store', value)} /></div>
+            </div>
+            <div className="select-field"><span>For</span><StyledSelect label="Meal for new item" value={form.group} options={[...new Set([...groups, 'Drinks', form.group])]} onChange={value => change('group', value)} /></div>
+            <button className="primary-action" disabled={saving}>{saving ? 'Saving…' : 'Add item'}</button>
+            {notice && <p role="status">{notice} <button type="button" className="text-action" onClick={() => { setGroup(form.group); setStore('All'); setSearch(''); setNotice(''); }}>View group</button></p>}
+          </form>
+          {error && <p role="alert">{error}</p>}
+          <section className="shopping-filters" aria-label="Shopping filters">
+            <div className="select-field"><span>Store</span><StyledSelect isStore label="Filter by store" value={store === 'All' ? 'All stores' : store} options={['All stores', ...stores]} onChange={value => {
+              const selected = value === 'All stores' ? 'All' : value;
+              setStore(selected);
+              if (selected !== 'All') change('store', selected);
+            }} /></div>
+            <div className="group-filter"><strong>Group by meal</strong>
+              <div className="group-chips">{mealFilters.map(name => <button key={name} type="button" aria-pressed={group === name} className={group === name ? 'selected' : ''} onClick={() => setGroup(name)}>{name}</button>)}</div>
+            </div>
+            <SearchField value={search} onChange={setSearch} placeholder="Search items" />
+          </section>
+          <section className="shopping-list-table">
+            <div className="list-heading"><h2>{group === 'All' ? 'Shopping list' : group}</h2>
+              <label><input type="checkbox" checked={groupByMeal} onChange={event => setGroupByMeal(event.target.checked)} /> Group by meal</label>
+            </div>
+            {visible.length ? (groupByMeal
+              ? [...new Set(visible.map(item => isDrink(item) ? 'Drinks' : item.salad || 'General'))].map(meal => (
+                <div key={meal} className="meal-group"><h3>{meal}</h3>
+                  {visible.filter(item => (isDrink(item) ? 'Drinks' : item.salad || 'General') === meal).map(item => <EditableShoppingRow key={item.id} item={item} groups={[...groups, 'Drinks']} stores={stores} onToggle={toggle} onDelete={remove} onSave={update} />)}
                 </div>
-              ) : (
-                filteredItems.map((item) => (
-                  <EditableShoppingRow
-                    key={item.id}
-                    item={item}
-                    onToggle={handleToggleItem}
-                    onDelete={handleDeleteItem}
-                    onSave={handleUpdateItem}
-                  />
-                ))
-              )}
-            </div>
-          </div>
+              ))
+              : visible.map(item => <EditableShoppingRow key={item.id} item={item} groups={[...groups, 'Drinks']} stores={stores} onToggle={toggle} onDelete={remove} onSave={update} />)) : <p className="empty-message">No items match these filters.</p>}
+          </section>
         </div>
       </main>
       <BottomNav />
@@ -285,4 +151,3 @@ const ShoppingList = () => {
 };
 
 export default ShoppingList;
-

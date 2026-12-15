@@ -1,11 +1,13 @@
 import { useState, useRef, useEffect } from 'react';
-import { STORES, getStoreColor, AUTO_SAVE_DEBOUNCE_MS, CLICK_OUTSIDE_DELAY_MS } from '../utils/constants';
+import { STORES, AUTO_SAVE_DEBOUNCE_MS, CLICK_OUTSIDE_DELAY_MS } from '../utils/constants';
 import useSalads from '../hooks/useSalads';
 import './EditableShoppingRow.css';
 
-const EditableShoppingRow = ({ item, onToggle, onDelete, onSave }) => {
-  const salads = useSalads();
+const EditableShoppingRow = ({ item, onToggle, onDelete, onSave, groups, stores = STORES }) => {
+  const menuSalads = useSalads(groups !== undefined);
+  const salads = [...new Set([...(groups ?? menuSalads), item.salad].filter(name => name && name !== 'General'))];
   const [isEditing, setIsEditing] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [editData, setEditData] = useState({
     name: item.name || '',
     store: item.store || 'Fresh Farm',
@@ -63,7 +65,7 @@ const EditableShoppingRow = ({ item, onToggle, onDelete, onSave }) => {
 
   const handleDelete = (e) => {
     e.stopPropagation();
-    onDelete(item.id);
+    setConfirmingDelete(true);
   };
 
   const handleChange = (field, value) => {
@@ -133,6 +135,19 @@ const EditableShoppingRow = ({ item, onToggle, onDelete, onSave }) => {
     }
   };
 
+  if (confirmingDelete) {
+    return (
+      <div className="inline-delete-confirm" role="group" aria-label="Confirm item deletion">
+        <span>Delete {item.name || 'this item'}?</span>
+        <button type="button" onClick={() => setConfirmingDelete(false)}>Cancel</button>
+        <button type="button" className="inline-delete-submit" onClick={async () => {
+          await onDelete(item.id);
+          setConfirmingDelete(false);
+        }}>Delete</button>
+      </div>
+    );
+  }
+
   if (isEditing) {
     return (
       <div 
@@ -168,7 +183,7 @@ const EditableShoppingRow = ({ item, onToggle, onDelete, onSave }) => {
             onKeyDown={handleKeyDown}
             className="inline-select"
           >
-            {STORES.map(store => (
+            {stores.map(store => (
               <option key={store} value={store}>{store}</option>
             ))}
           </select>
@@ -240,11 +255,9 @@ const EditableShoppingRow = ({ item, onToggle, onDelete, onSave }) => {
           {item.name || 'Unnamed Item'}
         </span>
       </div>
-      <div className="col-store col-store-hidden">
-        {/* Store badge hidden in display mode - filtering available at top */}
-      </div>
-      <div className="col-salad">
-        <span className="salad-badge">
+      <div className="row-metadata">
+        <span className="store-badge" data-store={item.store || 'Other'}>{item.store || 'Other'}</span>
+        <span className="salad-badge" data-group={String(item.salad || 'General').toLowerCase()}>
           {item.salad || 'General'}
         </span>
       </div>
