@@ -58,3 +58,7 @@ input, select, textarea {
 ::-webkit-scrollbar-thumb:hover {
   background: #764ba2;
 }
+
+:root { color: #17243b; background: #f4f6fa; }
+body { background: #f4f6fa; }
+:focus-visible { outline: 3px solid #6396e3; outline-offset: 2px; }

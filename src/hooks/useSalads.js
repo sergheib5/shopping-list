@@ -5,10 +5,11 @@ import { subscribeToMenu } from '../firebase/db';
  * Custom hook to fetch and return list of salads from the menu
  * @returns {Array<string>} Array of salad names, sorted alphabetically
  */
-const useSalads = () => {
+const useSalads = (enabled = true) => {
   const [salads, setSalads] = useState([]);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     const unsubscribe = subscribeToMenu((menuItems) => {
       // Filter for salad type and extract names
       const saladNames = menuItems
@@ -20,7 +21,7 @@ const useSalads = () => {
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [enabled]);
 
   return salads;
 };

@@ -150,7 +150,7 @@ describe('EditableShoppingRow', () => {
     expect(screen.getByText('Test Item')).toBeInTheDocument();
   });
 
-  it('should call onDelete when delete button is clicked', () => {
+  it('should confirm deletion inline before calling onDelete', async () => {
     render(
       <EditableShoppingRow
         item={mockItem}
@@ -163,7 +163,13 @@ describe('EditableShoppingRow', () => {
     const deleteButton = screen.getByLabelText('Delete item');
     fireEvent.click(deleteButton);
 
+    expect(mockOnDelete).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(mockOnDelete).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText('Delete item'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }));
     expect(mockOnDelete).toHaveBeenCalledWith('1');
+    await waitFor(() => expect(screen.getByText('Test Item')).toBeInTheDocument());
   });
 
   it('should update store when select is changed', () => {

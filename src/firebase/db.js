@@ -15,6 +15,15 @@ import { db } from './config';
 const SHOPPING_LIST_COLLECTION = 'shoppingList';
 const MENU_COLLECTION = 'menu';
 
+// Local previews can read the configured project without changing its documents.
+export const isReadOnlyPreview = import.meta.env.DEV;
+
+const requireWritableDatabase = () => {
+  if (isReadOnlyPreview) {
+    throw new Error('Local preview is read-only.');
+  }
+};
+
 // Shopping List Functions
 export const subscribeToShoppingList = (callback, onError) => {
   const q = query(collection(db, SHOPPING_LIST_COLLECTION), orderBy('createdAt', 'desc'));
@@ -37,6 +46,7 @@ export const subscribeToShoppingList = (callback, onError) => {
 };
 
 export const addShoppingItem = async (item) => {
+  requireWritableDatabase();
   return await addDoc(collection(db, SHOPPING_LIST_COLLECTION), {
     ...item,
     createdAt: new Date(),
@@ -45,11 +55,13 @@ export const addShoppingItem = async (item) => {
 };
 
 export const updateShoppingItem = async (id, updates) => {
+  requireWritableDatabase();
   const itemRef = doc(db, SHOPPING_LIST_COLLECTION, id);
   return await updateDoc(itemRef, updates);
 };
 
 export const deleteShoppingItem = async (id) => {
+  requireWritableDatabase();
   return await deleteDoc(doc(db, SHOPPING_LIST_COLLECTION, id));
 };
 
@@ -79,6 +91,7 @@ export const subscribeToMenu = (callback, onError) => {
 };
 
 export const addMenuItem = async (item) => {
+  requireWritableDatabase();
   try {
     // Ensure type is always included
     const menuItem = {
@@ -97,6 +110,7 @@ export const addMenuItem = async (item) => {
 };
 
 export const updateMenuItem = async (id, updates) => {
+  requireWritableDatabase();
   try {
     console.log('Updating menu item in Firestore:', { id, updates });
     const itemRef = doc(db, MENU_COLLECTION, id);
@@ -109,6 +123,7 @@ export const updateMenuItem = async (id, updates) => {
 };
 
 export const deleteMenuItem = async (id) => {
+  requireWritableDatabase();
   try {
     console.log('Deleting menu item from Firestore:', id);
     await deleteDoc(doc(db, MENU_COLLECTION, id));
