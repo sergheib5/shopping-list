@@ -29,6 +29,24 @@ const ChristmasTree = ({ side }) => (
   </svg>
 );
 
+const Snowfall = () => (
+  <div className="snowfall" aria-hidden="true">
+    {Array.from({ length: 55 }, (_, index) => (
+      <span
+        key={index}
+        style={{
+          '--snow-left': `${(index * 37) % 100}%`,
+          '--snow-top': `${(index * 29) % 96}vh`,
+          '--snow-delay': `-${(index * 1.73) % 12}s`,
+          '--snow-duration': `${9 + (index * 7 % 8)}s`,
+          '--snow-size': `${12 + index % 7 * 2}px`,
+          '--snow-drift': `${index % 2 ? 28 : -28}px`,
+        }}
+      >❄</span>
+    ))}
+  </div>
+);
+
 const Header = () => {
   const [exporting, setExporting] = useState(false);
   const handleExport = async () => {
@@ -78,6 +96,7 @@ const Header = () => {
     </div>
   </header>
   {isReadOnlyPreview && <div className="preview-notice">Local preview · Database changes are disabled</div>}
+  <Snowfall />
     </>
   );
 };

@@ -14,6 +14,8 @@ import './ShoppingList.css';
 
 const isDrink = item => item.shoppingCategory === 'drink' ||
   (!item.shoppingCategory && /^(drinks?|alcohol drink|non alcoholic drink)$/i.test(item.salad || ''));
+const normalizedName = name => String(name || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+const nameOrder = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
 const ShoppingList = () => {
   const [params, setParams] = useSearchParams();
@@ -26,6 +28,7 @@ const ShoppingList = () => {
   const [menuId, setMenuId] = useState(params.get('menuId'));
   const [notice, setNotice] = useState('');
   const [groupByMeal, setGroupByMeal] = useState(false);
+  const [sort, setSort] = useState('Name A–Z');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -50,11 +53,20 @@ const ShoppingList = () => {
   const groups = [...new Set(['General', ...menu.filter(item => item.type === 'salad' && item.name).map(item => item.name), ...items.map(item => item.salad || 'General').filter(name => !/^(drinks?|alcohol drink|non alcoholic drink)$/i.test(name))])];
   const mealFilters = [...new Set(['All', 'General', 'Drinks', ...groups,
     ...items.map(item => item.salad).filter(Boolean)])];
+  const nameCounts = new Map();
+  items.forEach(item => {
+    const name = normalizedName(item.name);
+    if (name) nameCounts.set(name, (nameCounts.get(name) || 0) + 1);
+  });
   const visible = items.filter(item =>
     (store === 'All' || (item.store || 'Other') === store) &&
     (group === 'All' || (group === 'Drinks' ? isDrink(item) : (item.salad || 'General') === group)) &&
     String(item.name || '').toLowerCase().includes(search.trim().toLowerCase())
-  );
+  ).sort((first, second) => {
+    if (sort === 'Recently added') return 0;
+    const comparison = nameOrder.compare(normalizedName(first.name), normalizedName(second.name));
+    return sort === 'Name Z–A' ? -comparison : comparison;
+  });
   const change = (field, value) => setForm(previous => ({ ...previous, [field]: value }));
   const add = async event => {
     event.preventDefault();
@@ -133,15 +145,18 @@ const ShoppingList = () => {
           </section>
           <section className="shopping-list-table">
             <div className="list-heading"><h2>{group === 'All' ? 'Shopping list' : group}</h2>
-              <label><input type="checkbox" checked={groupByMeal} onChange={event => setGroupByMeal(event.target.checked)} /> Group by meal</label>
+              <div className="list-view-controls">
+                <label><input type="checkbox" checked={groupByMeal} onChange={event => setGroupByMeal(event.target.checked)} /> Group by meal</label>
+                <div className="sort-control"><span>Sort</span><StyledSelect label="Sort shopping items" value={sort} options={['Name A–Z', 'Name Z–A', 'Recently added']} onChange={setSort} /></div>
+              </div>
             </div>
             {visible.length ? (groupByMeal
               ? [...new Set(visible.map(item => isDrink(item) ? 'Drinks' : item.salad || 'General'))].map(meal => (
                 <div key={meal} className="meal-group"><h3>{meal}</h3>
-                  {visible.filter(item => (isDrink(item) ? 'Drinks' : item.salad || 'General') === meal).map(item => <EditableShoppingRow key={item.id} item={item} groups={[...groups, 'Drinks']} stores={stores} onToggle={toggle} onDelete={remove} onSave={update} />)}
+                  {visible.filter(item => (isDrink(item) ? 'Drinks' : item.salad || 'General') === meal).map(item => <EditableShoppingRow key={item.id} item={item} sameNameCount={nameCounts.get(normalizedName(item.name))} groups={[...groups, 'Drinks']} stores={stores} onToggle={toggle} onDelete={remove} onSave={update} />)}
                 </div>
               ))
-              : visible.map(item => <EditableShoppingRow key={item.id} item={item} groups={[...groups, 'Drinks']} stores={stores} onToggle={toggle} onDelete={remove} onSave={update} />)) : <p className="empty-message">No items match these filters.</p>}
+              : visible.map(item => <EditableShoppingRow key={item.id} item={item} sameNameCount={nameCounts.get(normalizedName(item.name))} groups={[...groups, 'Drinks']} stores={stores} onToggle={toggle} onDelete={remove} onSave={update} />)) : <p className="empty-message">No items match these filters.</p>}
           </section>
         </div>
       </main>
