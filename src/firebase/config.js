@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getFirestore } from 'firebase/firestore';
+import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
 
 // Firebase configuration
 // These will be replaced with actual values from Firebase Console
@@ -31,10 +31,18 @@ const validateConfig = () => {
 // Initialize Firebase
 let app;
 let db;
+export const usingFirestoreEmulator = import.meta.env.DEV && import.meta.env.VITE_USE_FIRESTORE_EMULATOR === 'true';
 
 try {
+  if (usingFirestoreEmulator && !firebaseConfig.projectId.startsWith('demo-')) {
+    throw new Error('The local emulator requires a demo- project ID.');
+  }
   app = initializeApp(firebaseConfig);
   db = getFirestore(app);
+  if (usingFirestoreEmulator) {
+    // Route through Vite so browser previews can reach the local emulator.
+    connectFirestoreEmulator(db, window.location.hostname, Number(window.location.port));
+  }
   
   // Validate config in development
   if (import.meta.env.DEV) {

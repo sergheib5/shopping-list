@@ -40,21 +40,44 @@
   box-shadow: 0 0 0 3px #4679b826;
 }
 
-.styled-select-options {
+.styled-select-popover {
   position: absolute;
   top: calc(100% + 5px);
   left: 0;
   right: 0;
   z-index: 20;
   max-height: min(260px, 38vh);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
   padding: 5px;
   border: 1px solid #d4deeb;
   border-radius: 12px;
   background: white;
   box-shadow: 0 8px 24px #17243b24;
 }
+
+.styled-select-options {
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.manage-stores-action {
+  flex: 0 0 auto;
+  margin-top: 5px;
+  padding: 10px 8px;
+  border: 0;
+  border-top: 1px solid #e2e7ef;
+  border-radius: 0 0 7px 7px;
+  background: white;
+  color: #315784;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.manage-stores-action:hover, .manage-stores-action.active { background: #e8f0fc; }
 
 .styled-select-options [role="option"] {
   display: flex;

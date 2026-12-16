@@ -5,9 +5,11 @@ import BottomNav from '../components/BottomNav';
 import EditableShoppingRow from '../components/EditableShoppingRow';
 import SearchField from '../components/SearchField';
 import StyledSelect from '../components/StyledSelect';
+import AddStoreDialog from '../components/AddStoreDialog';
 import {
   subscribeToShoppingList, subscribeToMenu, addShoppingItem,
-  updateShoppingItem, toggleShoppingItem, deleteShoppingItem
+  updateShoppingItem, toggleShoppingItem, deleteShoppingItem,
+  subscribeToStores, addStore, isReadOnlyPreview
 } from '../firebase/db';
 import { STORES } from '../utils/constants';
 import './ShoppingList.css';
@@ -21,6 +23,8 @@ const ShoppingList = () => {
   const [params, setParams] = useSearchParams();
   const [items, setItems] = useState([]);
   const [menu, setMenu] = useState([]);
+  const [customStores, setCustomStores] = useState([]);
+  const [storeDialog, setStoreDialog] = useState(null);
   const [store, setStore] = useState('All');
   const [group, setGroup] = useState(params.get('group') || 'All');
   const [search, setSearch] = useState('');
@@ -35,7 +39,8 @@ const ShoppingList = () => {
   useEffect(() => {
     const stopItems = subscribeToShoppingList(setItems, () => setError('Unable to load shopping items.'));
     const stopMenu = subscribeToMenu(setMenu);
-    return () => { stopItems(); stopMenu(); };
+    const stopStores = subscribeToStores(setCustomStores, error => console.error('Error loading stores:', error));
+    return () => { stopItems(); stopMenu(); stopStores(); };
   }, []);
 
   useEffect(() => {
@@ -49,7 +54,17 @@ const ShoppingList = () => {
     setParams({}, { replace: true });
   }, [params, setParams]);
 
-  const stores = [...new Set([...STORES, ...items.map(item => item.store || 'Other')])];
+  const stores = [...new Set([...STORES, ...customStores, ...items.map(item => item.store || 'Other')])];
+  const createStore = async name => {
+    const cleaned = name.trim().replace(/\s+/g, ' ');
+    if (!cleaned || cleaned.length > 60) throw new Error('Invalid store name');
+    const selected = isReadOnlyPreview ? cleaned : await addStore(cleaned);
+    setCustomStores(previous => [...new Set([...previous, selected])]);
+    if (storeDialog === 'filter') setStore(selected);
+    else change('store', selected);
+    setStoreDialog(null);
+    return selected;
+  };
   const groups = [...new Set(['General', ...menu.filter(item => item.type === 'salad' && item.name).map(item => item.name), ...items.map(item => item.salad || 'General').filter(name => !/^(drinks?|alcohol drink|non alcoholic drink)$/i.test(name))])];
   const mealFilters = [...new Set(['All', 'General', 'Drinks', ...groups,
     ...items.map(item => item.salad).filter(Boolean)])];
@@ -125,7 +140,7 @@ const ShoppingList = () => {
             <label>Item<input required value={form.name} onChange={event => change('name', event.target.value)} placeholder="Item name" /></label>
             <div className="shopping-form-pair">
               <label>Quantity<input value={form.quantity} onChange={event => change('quantity', event.target.value)} placeholder="e.g. 2 bottles" /></label>
-              <div className="select-field"><span>Store</span><StyledSelect isStore label="Store for new item" value={form.store} options={stores} onChange={value => change('store', value)} /></div>
+              <div className="select-field"><span>Store</span><StyledSelect isStore label="Store for new item" value={form.store} options={stores} onChange={value => change('store', value)} onManageStores={() => setStoreDialog('form')} /></div>
             </div>
             <div className="select-field"><span>For</span><StyledSelect label="Meal for new item" value={form.group} options={[...new Set([...groups, 'Drinks', form.group])]} onChange={value => change('group', value)} /></div>
             <button className="primary-action" disabled={saving}>{saving ? 'Saving…' : 'Add item'}</button>
@@ -137,7 +152,7 @@ const ShoppingList = () => {
               const selected = value === 'All stores' ? 'All' : value;
               setStore(selected);
               if (selected !== 'All') change('store', selected);
-            }} /></div>
+            }} onManageStores={() => setStoreDialog('filter')} /></div>
             <div className="group-filter"><strong>Group by meal</strong>
               <div className="group-chips">{mealFilters.map(name => <button key={name} type="button" aria-pressed={group === name} className={group === name ? 'selected' : ''} onClick={() => setGroup(name)}>{name}</button>)}</div>
             </div>
@@ -160,6 +175,8 @@ const ShoppingList = () => {
           </section>
         </div>
       </main>
+      {storeDialog && <AddStoreDialog stores={stores} customStores={customStores} onAdded={createStore}
+        onCancel={() => setStoreDialog(null)} isPreview={isReadOnlyPreview} />}
       <BottomNav />
     </div>
   );
