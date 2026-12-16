@@ -1,7 +1,9 @@
 .app-header {
   background: #18355d;
   color: white;
-  padding: 12px 16px 0;
+  padding: 3px 16px 4px;
+  display: flex;
+  flex-direction: column;
   box-shadow: 0 3px 14px rgba(20, 40, 70, 0.15);
   position: sticky;
   top: 0;
@@ -33,6 +35,7 @@
   flex-wrap: nowrap;
   position: relative;
   z-index: 2;
+  order: 1;
   gap: 8px;
   max-width: 1200px;
   margin: 0 auto;
@@ -46,10 +49,6 @@
 }
 
 @media (max-width: 768px) {
-  .app-header {
-    padding: 12px 12px 0;
-  }
-
   .header-content {
     justify-content: center;
     gap: 6px;
@@ -57,10 +56,6 @@
 }
 
 @media (max-width: 480px) {
-  .app-header {
-    padding: 9px 8px 0;
-  }
-
   .header-content {
     gap: 4px;
     min-width: 0;
@@ -70,7 +65,9 @@
 
 .header-export {
   position: absolute;
-  right: 90px;
+  left: calc(50% + 260px);
+  top: 50%;
+  transform: translateY(-50%);
   border: 1px solid rgba(255,255,255,.35);
   color: white;
   background: #294a75;
@@ -81,14 +78,14 @@
   font-size: 20px;
 }
 @media (max-width: 700px) {
-  .header-export { right: 8px; top: 4px; width: 25px; height: 25px; font-size: 15px; }
-  .countdown-container { flex-direction: column; gap: 4px; padding: 6px 12px; }
-  .countdown-heading { gap: 6px; }
-  .countdown-label { font-size: 13px; }
-  .countdown-date { font-size: 10px; }
-  .time-value { font-size: 14px; }
-  .app-header { padding-top: 9px; }
-  .header-tree { width: 34px; height: 44px; }
+  .header-export { left: auto; right: 0; top: -25px; transform: none; width: 23px; height: 23px; font-size: 14px; }
+  .header-content { padding: 0 24px; }
+  .countdown-container { flex-direction: row; gap: 6px; padding: 4px 7px; }
+  .countdown-heading { gap: 5px; }
+  .countdown-label { font-size: 11px; }
+  .countdown-date { font-size: 9px; }
+  .time-value { font-size: 13px; }
+  .header-tree { width: 25px; height: 32px; }
 }
 .preview-notice {
   padding: 6px 12px;
@@ -130,19 +127,19 @@
 }
 
 
-/* The track occupies its own row below the countdown at every screen width. */
+/* The goat runs above the countdown on a separate, compact track. */
 .goat-animation-layer {
-  --goat-width: 62px;
-  --goat-height: 39px;
-  --hop-height: 10px;
+  --goat-width: 44px;
+  --goat-height: 28px;
+  --hop-height: 5px;
   position: relative;
   z-index: 2;
+  order: 0;
   width: 100%;
-  height: 52px;
+  height: 34px;
   overflow: hidden;
   pointer-events: none;
 }
-.header-tree { bottom: 48px; }
 .goat-traversal {
   position: absolute;
   bottom: 1px;
@@ -176,12 +173,15 @@
 }
 @media (max-width: 700px) {
   .goat-animation-layer {
-    --goat-width: 42px;
-    --goat-height: 27px;
-    --hop-height: 7px;
-    height: 36px;
+    --goat-width: 32px;
+    --goat-height: 20px;
+    --hop-height: 4px;
+    width: calc(100% - 26px);
+    height: 25px;
   }
-  .header-tree { bottom: 32px; }
+}
+@media (max-width: 480px) {
+  .countdown-heading { flex-direction: column; gap: 1px; align-items: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) {
   .goat-traversal { left: calc(50% - var(--goat-width) / 2); }
