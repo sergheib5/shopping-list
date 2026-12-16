@@ -290,3 +290,28 @@
   .shopping-list-table .shopping-item-row:not(.editing) .col-quantity { grid-column: 3; grid-row: 1; font-size: 13px; }
   .shopping-list-table .shopping-item-row:not(.editing) .col-actions { grid-column: 4; grid-row: 1; }
 }
+
+.list-view-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.sort-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #52637c;
+  font-size: 14px;
+}
+.sort-control .styled-select { width: 145px; }
+.sort-control .styled-select-trigger { min-height: 36px; padding: 6px 10px; font-size: 14px; }
+.same-name-badge {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #fff1d5;
+  color: #79520d;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.35;
+}

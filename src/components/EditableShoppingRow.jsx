@@ -3,7 +3,7 @@ import { STORES, AUTO_SAVE_DEBOUNCE_MS, CLICK_OUTSIDE_DELAY_MS } from '../utils/
 import useSalads from '../hooks/useSalads';
 import './EditableShoppingRow.css';
 
-const EditableShoppingRow = ({ item, onToggle, onDelete, onSave, groups, stores = STORES }) => {
+const EditableShoppingRow = ({ item, onToggle, onDelete, onSave, groups, stores = STORES, sameNameCount }) => {
   const menuSalads = useSalads(groups !== undefined);
   const salads = [...new Set([...(groups ?? menuSalads), item.salad].filter(name => name && name !== 'General'))];
   const [isEditing, setIsEditing] = useState(false);
@@ -260,6 +260,7 @@ const EditableShoppingRow = ({ item, onToggle, onDelete, onSave, groups, stores 
         <span className="salad-badge" data-group={String(item.salad || 'General').toLowerCase()}>
           {item.salad || 'General'}
         </span>
+        {sameNameCount > 1 && <span className="same-name-badge">{sameNameCount} with this name</span>}
       </div>
       <div className="col-quantity">
         <span>{item.quantity || '-'}</span>
