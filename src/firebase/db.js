@@ -5,23 +5,45 @@ import {
   deleteDoc, 
   doc, 
   onSnapshot,
+  runTransaction,
   query,
   orderBy,
   getDocs
 } from 'firebase/firestore';
-import { db } from './config';
+import { db, usingFirestoreEmulator } from './config';
 
 // Shopping List Collection
 const SHOPPING_LIST_COLLECTION = 'shoppingList';
 const MENU_COLLECTION = 'menu';
+const STORES_COLLECTION = 'stores';
 
 // Local previews can read the configured project without changing its documents.
-export const isReadOnlyPreview = import.meta.env.DEV;
+export const isReadOnlyPreview = import.meta.env.DEV && !usingFirestoreEmulator;
 
 const requireWritableDatabase = () => {
   if (isReadOnlyPreview) {
     throw new Error('Local preview is read-only.');
   }
+};
+
+export const subscribeToStores = (callback, onError) =>
+  onSnapshot(collection(db, STORES_COLLECTION), snapshot => {
+    callback(snapshot.docs.map(entry => entry.data().name).filter(Boolean));
+  }, onError);
+
+export const addStore = async (name) => {
+  requireWritableDatabase();
+  const cleaned = name.trim().replace(/\s+/g, ' ');
+  if (!cleaned || cleaned.length > 40 || cleaned.includes('/') || cleaned === '.' || cleaned === '..') {
+    throw new Error('Invalid store name.');
+  }
+  const reference = doc(db, STORES_COLLECTION, cleaned.toLocaleLowerCase());
+  return await runTransaction(db, async transaction => {
+    const existing = await transaction.get(reference);
+    if (existing.exists()) return existing.data().name;
+    transaction.set(reference, { name: cleaned, createdAt: new Date() });
+    return cleaned;
+  });
 };
 
 // Shopping List Functions

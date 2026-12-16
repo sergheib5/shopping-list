@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import './StyledSelect.css';
 
-const StyledSelect = ({ label, value, options, onChange, isStore = false }) => {
+const StyledSelect = ({ label, value, options, onChange, isStore = false, onManageStores }) => {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const container = useRef(null);
@@ -24,16 +24,25 @@ const StyledSelect = ({ label, value, options, onChange, isStore = false }) => {
     onChange(option);
     setOpen(false);
   };
+  const chooseActive = () => {
+    if (onManageStores && active === options.length) {
+      setOpen(false);
+      onManageStores();
+    } else choose(options[active]);
+  };
   const handleKey = event => {
     if (event.key === 'Escape') {
       setOpen(false);
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       if (!open) show();
-      else setActive(index => (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length);
+      else {
+        const count = options.length + (onManageStores ? 1 : 0);
+        setActive(index => (index + (event.key === 'ArrowDown' ? 1 : -1) + count) % count);
+      }
     } else if (open && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
-      choose(options[active]);
+      chooseActive();
     } else if (event.key === 'Tab') {
       setOpen(false);
     }
@@ -61,7 +70,8 @@ const StyledSelect = ({ label, value, options, onChange, isStore = false }) => {
         onClick={() => open ? setOpen(false) : show()}>
         <span>{value}</span><span className="select-chevron" aria-hidden="true" />
       </button>
-      {open && <div id={listId} role="listbox" aria-label={label} className="styled-select-options">
+      {open && <div className="styled-select-popover">
+        <div id={listId} role="listbox" aria-label={label} className="styled-select-options">
         {options.map((option, index) => <div key={option} id={`${listId}-${index}`}
           role="option" aria-selected={option === value} data-store={isStore ? option : undefined}
           className={index === active ? 'active' : ''}
@@ -70,6 +80,12 @@ const StyledSelect = ({ label, value, options, onChange, isStore = false }) => {
           onClick={() => choose(option)}>
           <span className="select-check" aria-hidden="true">{option === value ? '✓' : ''}</span>{option}
         </div>)}
+        </div>
+        {onManageStores && <button type="button" className={`manage-stores-action ${active === options.length ? 'active' : ''}`}
+          id={`${listId}-${options.length}`} tabIndex={-1}
+          onMouseDown={event => event.preventDefault()}
+          onPointerMove={() => setActive(options.length)}
+          onClick={() => { setOpen(false); onManageStores(); }}>＋ Manage stores</button>}
       </div>}
     </div>
   );
