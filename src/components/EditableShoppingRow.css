@@ -276,6 +276,18 @@
   transform: scale(1.1);
 }
 
+/* Match the add form so iPhone Safari doesn't zoom when editing starts. */
+@media (max-width: 768px), (any-pointer: coarse) {
+  .shopping-item-row.editing :is(.inline-input, .inline-select) {
+    font-size: 16px;
+    min-width: 0;
+  }
+
+  .shopping-item-row.editing :is(.col-store, .col-salad, .col-quantity, .col-notes) {
+    max-width: 100%;
+  }
+}
+
 @media (max-width: 768px) {
   .shopping-item-row {
     grid-template-columns: 30px minmax(150px, 3fr) 0px 120px 60px 0.5fr 55px;
@@ -385,7 +397,6 @@
 
   .inline-input,
   .inline-select {
-    font-size: 12px;
     padding: 6px 10px;
   }
 
