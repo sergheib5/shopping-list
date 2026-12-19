@@ -166,9 +166,13 @@
 .shopping-eyebrow { margin: 0 0 7px; color: #63718a; font-size: 11px; font-weight: 750; letter-spacing: .12em; }
 .shopping-intro h1 { font-size: clamp(27px, 4vw, 34px); line-height: 1.12; }
 .shopping-subtitle { margin: 7px 0 0; color: #66748a; font-size: 14px; }
-.shopping-summary { display: flex; align-items: baseline; gap: 6px; padding: 10px 14px; border: 1px solid #e1e7f1; border-radius: 14px; background: #fff; color: #66748a; white-space: nowrap; }
-.shopping-summary strong { color: #244b86; font-size: 21px; }
+.shopping-summary { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 10px 14px; border: 1px solid #b7cbe5; border-radius: 14px; background: #fff; color: #244b86; white-space: nowrap; cursor: pointer; }
+.shopping-summary:hover { background: #edf4ff; }
+.shopping-summary[aria-pressed="true"] { background: #2e5c91; border-color: #2e5c91; color: white; }
+.shopping-summary strong { font-size: 21px; }
 .shopping-summary span { font-size: 12px; }
+.shopping-list-table { scroll-margin-top: 105px; }
+.remaining-filter { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; background: #edf4ff; color: #244b86; font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 12px; margin-bottom: 12px; }
 .shopping-progress { display: grid; gap: 8px; padding: 14px 17px; border: 1px solid #e6eaf0; border-radius: 18px; background: white; color: #46546a; font-size: 13px; box-shadow: 0 5px 18px rgba(28,45,75,.045); }
 .shopping-progress .progress-track { margin: 0; height: 7px; background: #edf0f5; }
 .shopping-progress .progress-track span { background: #4479bd; }

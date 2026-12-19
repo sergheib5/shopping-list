@@ -31,7 +31,7 @@ const ChristmasTree = ({ side }) => (
 
 const Snowfall = () => (
   <div className="snowfall" aria-hidden="true">
-    {Array.from({ length: 55 }, (_, index) => (
+    {Array.from({ length: 28 }, (_, index) => (
       <span
         key={index}
         style={{

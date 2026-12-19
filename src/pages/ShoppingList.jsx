@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Header from '../components/Header';
 import BottomNav from '../components/BottomNav';
@@ -32,9 +32,18 @@ const ShoppingList = () => {
   const [menuId, setMenuId] = useState(params.get('menuId'));
   const [notice, setNotice] = useState('');
   const [groupByMeal, setGroupByMeal] = useState(false);
+  const [remainingOnly, setRemainingOnly] = useState(false);
+  const results = useRef(null);
   const [sort, setSort] = useState('Name A–Z');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (remainingOnly) {
+      results.current.focus({ preventScroll: true });
+      results.current.scrollIntoView?.({ block: 'start' });
+    }
+  }, [remainingOnly]);
 
   useEffect(() => {
     const stopItems = subscribeToShoppingList(setItems, () => setError('Unable to load shopping items.'));
@@ -74,6 +83,7 @@ const ShoppingList = () => {
     if (name) nameCounts.set(name, (nameCounts.get(name) || 0) + 1);
   });
   const visible = items.filter(item =>
+    (!remainingOnly || !item.checked) &&
     (store === 'All' || (item.store || 'Other') === store) &&
     (group === 'All' || (group === 'Drinks' ? isDrink(item) : (item.salad || 'General') === group)) &&
     String(item.name || '').toLowerCase().includes(search.trim().toLowerCase())
@@ -127,7 +137,13 @@ const ShoppingList = () => {
         <div className="shopping-list-container">
           <div className="page-intro shopping-intro">
             <div><p className="shopping-eyebrow">PLAN TOGETHER</p><h1>Shopping list</h1><p className="shopping-subtitle">A shared list for everything you need.</p></div>
-            <div className="shopping-summary"><strong>{items.length - checked}</strong><span>left to get</span></div>
+            <button type="button" className="shopping-summary" aria-pressed={remainingOnly}
+              aria-controls="shopping-results" onClick={() => setRemainingOnly(value => !value)}>
+              <strong>{items.length - checked}</strong> <span>left to get</span>
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+                <path d="M3 4h18l-7 8v6l-4 2v-8z" />
+              </svg>
+            </button>
           </div>
           <div className="shopping-progress">
             <p>{checked} of {items.length} checked</p>
@@ -158,7 +174,11 @@ const ShoppingList = () => {
             </div>
             <SearchField value={search} onChange={setSearch} placeholder="Search items" />
           </section>
-          <section className="shopping-list-table">
+          <section className="shopping-list-table" id="shopping-results" ref={results} tabIndex={-1} aria-label="Shopping results">
+            {remainingOnly && <div className="remaining-filter">
+              <span role="status">{visible.length} left to get</span>
+              <button type="button" className="text-action" onClick={() => setRemainingOnly(false)}>Show checked items</button>
+            </div>}
             <div className="list-heading"><h2>{group === 'All' ? 'Shopping list' : group}</h2>
               <div className="list-view-controls">
                 <label><input type="checkbox" checked={groupByMeal} onChange={event => setGroupByMeal(event.target.checked)} /> Group by meal</label>
@@ -171,7 +191,7 @@ const ShoppingList = () => {
                   {visible.filter(item => (isDrink(item) ? 'Drinks' : item.salad || 'General') === meal).map(item => <EditableShoppingRow key={item.id} item={item} sameNameCount={nameCounts.get(normalizedName(item.name))} groups={[...groups, 'Drinks']} stores={stores} onToggle={toggle} onDelete={remove} onSave={update} />)}
                 </div>
               ))
-              : visible.map(item => <EditableShoppingRow key={item.id} item={item} sameNameCount={nameCounts.get(normalizedName(item.name))} groups={[...groups, 'Drinks']} stores={stores} onToggle={toggle} onDelete={remove} onSave={update} />)) : <p className="empty-message">No items match these filters.</p>}
+              : visible.map(item => <EditableShoppingRow key={item.id} item={item} sameNameCount={nameCounts.get(normalizedName(item.name))} groups={[...groups, 'Drinks']} stores={stores} onToggle={toggle} onDelete={remove} onSave={update} />)) : <p className="empty-message">{remainingOnly && items.length > 0 && checked === items.length ? 'Everything is checked off!' : 'No items match these filters.'}</p>}
           </section>
         </div>
       </main>
