@@ -108,9 +108,8 @@
   top: var(--snow-top);
   left: var(--snow-left);
   color: #718fb7;
-  font-size: var(--snow-size);
+  font-size: calc(var(--snow-size) / 2);
   line-height: 1;
-  text-shadow: 0 0 3px rgba(255, 255, 255, .95), 0 1px 2px rgba(37, 59, 91, .35);
   opacity: .68;
   animation: snow-fall var(--snow-duration) var(--snow-delay) linear infinite;
 }
